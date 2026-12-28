@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="兵庫県西宮市苦楽園 34°45′41.3″N 135°18′46.2″E — 誰もいない文芸部室。西宮の実時間・太陽軌道・六甲山稜線・実測気象と同期する静かな背景美術空間。">
+  <meta name="theme-color" content="#161c28">
+  <title>文芸部室 — nagato.uk</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%231b2332'/%3E%3Crect x='6' y='6' width='9' height='20' fill='none' stroke='%23d7c6a5' stroke-width='1.5'/%3E%3Crect x='17' y='6' width='9' height='20' fill='none' stroke='%23d7c6a5' stroke-width='1.5'/%3E%3Cline x1='6' y1='13' x2='26' y2='13' stroke='%23d7c6a5' stroke-width='1.2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/src/styles/main.css">
+</head>
+<body>
+  <main id="stage" class="stage">
+    <h1 class="sr-only">県立北高校・文芸部室（兵庫県西宮市苦楽園 実時間日照・気象観測室）</h1>
+    <canvas id="room-canvas" aria-label="誰もいない文芸部室の室内風景。西宮市の現在の太陽高度・方位・天候に応じた光と影が映し出されています。"></canvas>
+
+    <footer class="hud" id="hud">
+      <div class="telemetry" id="telemetry" aria-live="off">
+        <span id="telemetry-coords">34°45′41″N 135°18′46″E · 西宮市苦楽園 202m</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span id="telemetry-time">----.--.-- --:-- JST</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span id="telemetry-sun">太陽 --.-°</span>
+        <span class="sep" aria-hidden="true">·</span>
+        <span id="telemetry-weather">-- --°C</span>
+      </div>
+
+      <nav class="controls" aria-label="観測・環境コントロール">
+        <button type="button" id="btn-audio" class="hud-btn" aria-label="環境音を再生">音: 静</button>
+        <button type="button" id="btn-time" class="hud-btn" popovertarget="time-popover">時刻</button>
+        <button type="button" id="btn-survey" class="hud-btn">考据</button>
+      </nav>
+    </footer>
+
+    <!-- Non-modal Time & Weather Drawer (Popover API) -->
+    <div id="time-popover" class="time-popover" popover="auto" role="region" aria-label="時刻・気象シミュレーション設定">
+      <div class="popover-header">
+        <span class="popover-title">時刻・気象観測</span>
+        <span class="mode-badge" id="mode-badge">実時間 (LIVE)</span>
+      </div>
+
+      <div class="control-group">
+        <div class="control-row">
+          <label for="input-date">日付 (JST)</label>
+          <input type="date" id="input-date" class="date-input">
+        </div>
+        <div class="control-row">
+          <label for="input-minutes">時刻 <span id="label-time-readout" class="mono-val">12:00</span></label>
+          <input type="range" id="input-minutes" min="0" max="1439" step="1" value="720">
+        </div>
+      </div>
+
+      <div class="preset-grid" role="group" aria-label="暦・記憶プリセット">
+        <button type="button" class="chip-btn" data-preset="live">現在 (実時間)</button>
+        <button type="button" class="chip-btn" data-preset="summer-solstice">夏至 6/21 12:00</button>
+        <button type="button" class="chip-btn" data-preset="endless-eight">八月十七日 16:15</button>
+        <button type="button" class="chip-btn" data-preset="disappearance">十二月十八日 07:45</button>
+        <button type="button" class="chip-btn" data-preset="winter-solstice">冬至 12/22 12:30</button>
+        <button type="button" class="chip-btn" data-preset="closure">閉校 2027/3/1 15:30</button>
+      </div>
+
+      <div class="control-group weather-override-group">
+        <div class="control-row">
+          <label for="select-weather">気象表示</label>
+          <select id="select-weather" class="weather-select">
+            <option value="live">実測気象 (Open-Meteo)</option>
+            <option value="clear">快晴 (雲量 5%)</option>
+            <option value="partly-cloudy">薄曇 (雲量 42%)</option>
+            <option value="overcast">曇天 (雲量 88%)</option>
+            <option value="rain">雨天 (西宮の雨)</option>
+            <option value="snow">降雪 (十二月の雪)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="popover-footer">
+        <button type="button" id="btn-motion-toggle" class="minor-btn">微動を一時停止</button>
+        <button type="button" id="btn-reset-live" class="minor-btn accent">西宮の現在に戻す</button>
+      </div>
+    </div>
+
+    <!-- Modal Geographical Survey Dialog -->
+    <dialog id="survey-dialog" class="survey-dialog" closedby="any" aria-labelledby="survey-title">
+      <article class="survey-body">
+        <header class="survey-header">
+          <div>
+            <p class="survey-eyebrow">GEOGRAPHICAL &amp; ARCHITECTURAL SURVEY · nagato.uk</p>
+            <h2 id="survey-title">地理・建築・天文考据ノート</h2>
+          </div>
+          <form method="dialog">
+            <button type="submit" class="close-btn" aria-label="考据ノートを閉じる">閉じる</button>
+          </form>
+        </header>
+
+        <section class="survey-section">
+          <h3>1. 座標・標高・校舎方位</h3>
+          <dl class="spec-grid">
+            <div>
+              <dt>観測基準点</dt>
+              <dd>兵庫県西宮市苦楽園二番町（兵庫県立西宮北高等学校）</dd>
+            </div>
+            <div>
+              <dt>経緯度・標高</dt>
+              <dd><code>34°45′41.3″N, 135°18′46.2″E</code> / 標高 <code>202 m</code>（六甲山系南東斜面）</dd>
+            </div>
+            <div>
+              <dt>校舎主軸・窓面法線</dt>
+              <dd>主軸 <code>102.3° ESE ↔ 282.3° WNW</code> / 窓面外向き法線 <code>192.3° SSW</code>（南偏西 12.3°）</dd>
+            </div>
+            <div>
+              <dt>建築空間メモ</dt>
+              <dd>実在の旧部室・食堂棟は2階建だが、作中設定の高層部室視界と国土地理院基盤地図の校舎方位角 <code>192.3°</code> を統合し、誰もいない空白の部室として再現。</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section class="survey-section">
+          <h3>2. 実測360°地形稜線と現在の太陽軌道</h3>
+          <p class="survey-caption">
+            南〜南東（方位 <code>160°–210°</code>）は大阪湾へ開け仰角 <code>-1.68°</code> まで見通せる一方、西北西（方位 <code>280°–300°</code>）には六甲山・甲山系の稜線が最大仰角 <code>+15.37°</code> で迫るため、西宮北高の夕日は理論日没より早く山稜の背後へ沈みます。
+          </p>
+          <figure class="horizon-figure">
+            <div id="horizon-chart-container" class="horizon-chart-container"></div>
+            <figcaption id="horizon-chart-caption">実測DEM稜線プロファイル（36方位）と選択日の太陽軌跡（JST）</figcaption>
+          </figure>
+        </section>
+
+        <section class="survey-section">
+          <h3>3. 記録と参照資料</h3>
+          <p class="survey-text">
+            モデルの兵庫県立西宮北高等学校は発展的統合により 2027年3月 に閉校を迎えます。この無人の部屋は、現地の太陽高度・雲量・直達日射・風向風速（Open-Meteo 実測値）と連動し、同じ空と日差しを静かに刻み続けます。
+          </p>
+          <ul class="ref-links">
+            <li><a href="https://github.com/chius-cc/awesome-haruhi" target="_blank" rel="noopener noreferrer">awesome-haruhi</a> — シリーズ総合アーカイブ・聖地巡礼資料索引</li>
+            <li><a href="https://haruyuki.cn/" target="_blank" rel="noopener noreferrer">春日団報 (haruyuki.cn)</a> · <a href="https://haruyuki.cn/download/" target="_blank" rel="noopener noreferrer">資料索引</a> · <a href="https://github.com/Haruhi-Labs" target="_blank" rel="noopener noreferrer">Haruhi-Labs</a></li>
+            <li>地形・気象・地図データ: 国土地理院 / OpenStreetMap / <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo API</a></li>
+          </ul>
+        </section>
+      </article>
+    </dialog>
+  </main>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
