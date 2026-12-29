@@ -25,66 +25,6 @@ export interface WeatherState {
   updatedAtIso: string;
 }
 
-export interface WeatherOptics {
-  /** Normalized total cloud fraction 0..1 */
-  cloudCover: number;
-  /** Direct solar beam transmission 0..1 (1.0 clear, ~0.15 overcast, ~0.06 rain/snow) */
-  directFactor: number;
-  /** Rain intensity 0..1 */
-  rainIntensity: number;
-  /** Snow intensity 0..1 */
-  snowIntensity: number;
-  /** Atmospheric haze / fog 0..1 */
-  haze: number;
-  /** Wind speed in m/s */
-  windSpeedMs: number;
-  /** Cosine of wind direction relative to window normal (+1 blowing straight into window) */
-  windIntoWindow: number;
-}
-
-export function computeWeatherOptics(weather: WeatherState): WeatherOptics {
-  const cloudCover = Math.max(0, Math.min(1, weather.cloudCoverPct / 100));
-  const windSpeedMs = Math.max(0, weather.windSpeedKmh / 3.6);
-  const windIntoWindow = Math.cos(
-    ((weather.windDirectionDeg - SITE.windowAzimuthDeg) * Math.PI) / 180
-  );
-
-  let rainIntensity = 0;
-  let snowIntensity = 0;
-  let haze = 0.08 + cloudCover * 0.16;
-  let directFactor = Math.max(0.1, 1 - Math.pow(cloudCover, 1.35) * 0.85);
-
-  if (weather.condition === 'rain') {
-    rainIntensity = Math.max(0.42, Math.min(1, 0.35 + weather.precipitationMm * 0.16));
-    directFactor = Math.min(directFactor, 0.08);
-    haze = Math.max(haze, 0.55);
-  } else if (weather.condition === 'snow') {
-    snowIntensity = Math.max(0.45, Math.min(1, 0.4 + weather.precipitationMm * 0.18));
-    directFactor = Math.min(directFactor, 0.11);
-    haze = Math.max(haze, 0.58);
-  } else if (weather.condition === 'fog') {
-    directFactor = Math.min(directFactor, 0.09);
-    haze = 0.88;
-  } else if (weather.condition === 'overcast') {
-    directFactor = Math.min(directFactor, 0.18);
-    haze = Math.max(haze, 0.36);
-  } else if (weather.condition === 'partly-cloudy') {
-    directFactor = Math.max(0.45, Math.min(0.82, 1 - cloudCover * 0.55));
-  } else {
-    directFactor = Math.max(0.88, 1 - cloudCover * 0.25);
-  }
-
-  return {
-    cloudCover,
-    directFactor,
-    rainIntensity,
-    snowIntensity,
-    haze: Math.max(0, Math.min(1, haze)),
-    windSpeedMs,
-    windIntoWindow
-  };
-}
-
 const CACHE_KEY = 'nagato_uk_nishinomiya_weather_v1';
 const CACHE_TTL_MS = 15 * 60 * 1000;
 

@@ -14,6 +14,16 @@ import {
 } from './camera';
 import { ScenePalette, adjustRgb, computeScenePalette, rgbToCss } from './palette';
 
+/** DEM horizon altitude plus fine natural ridge micro-undulation (degrees). */
+function ridgeSilhouetteAlt(az: number): number {
+  const baseElev = getHorizonElevation(az);
+  const ridgeRelief =
+    baseElev > 0
+      ? Math.sin(az * 0.42) * 0.38 + Math.cos(az * 1.15) * 0.22
+      : Math.sin(az * 0.3) * 0.05;
+  return baseElev + ridgeRelief;
+}
+
 export interface RenderFrameInput {
   date: Date;
   jst: JstParts;
@@ -33,7 +43,8 @@ interface StarSeed {
 
 interface CityLightSeed {
   az: number;
-  altOffset: number;
+  /** Degrees below the terrain silhouette at this azimuth (lights always sit on land, never in the sky) */
+  depthBelowRidge: number;
   warmth: number;
   alpha: number;
 }
@@ -108,11 +119,13 @@ export class ClubroomRenderer {
       });
     }
 
-    // Distant Nishinomiya / Hanshin plain & Osaka Bay night lights below 0°
-    for (let i = 0; i < 110; i++) {
+    // Night lights: Nishinomiya plain / Osaka Bay (176–222°) and the Kurakuen hillside
+    // homes on the Rokko foothills (222–262°) that fill the actual window view.
+    // Placed relative to the terrain silhouette so they never float above a ridge.
+    for (let i = 0; i < 120; i++) {
       this.cityLights.push({
-        az: 178 + rand() * 64,
-        altOffset: -1.55 + rand() * 1.35,
+        az: 176 + rand() * 86,
+        depthBelowRidge: 1.35 + Math.pow(rand(), 0.75) * 2.8,
         warmth: rand(),
         alpha: 0.25 + rand() * 0.65
       });
@@ -488,13 +501,7 @@ export class ClubroomRenderer {
     // Real 360° DEM Topographic Horizon Silhouette (Osaka Bay plain rising to Rokko/Kabuto ridge!)
     const ridgePts: Vec2[] = [];
     for (let az = 165; az <= 285; az += 1.5) {
-      const baseElev = getHorizonElevation(az);
-      // Fine natural mountain micro-undulations on top of the 10° DEM macro profile
-      const ridgeRelief =
-        baseElev > 0
-          ? Math.sin(az * 0.42) * 0.38 + Math.cos(az * 1.15) * 0.22
-          : Math.sin(az * 0.3) * 0.05;
-      const p = cam.projectDirection(az, baseElev + ridgeRelief);
+      const p = cam.projectDirection(az, ridgeSilhouetteAlt(az));
       if (p) ridgePts.push(p);
     }
     if (ridgePts.length >= 2) {
@@ -531,7 +538,7 @@ export class ClubroomRenderer {
     // Distant Nishinomiya plain night city lights twinkling below the horizon
     if (palette.cityLightsAlpha > 0.03) {
       for (const cl of this.cityLights) {
-        const p = cam.projectDirection(cl.az, cl.altOffset);
+        const p = cam.projectDirection(cl.az, ridgeSilhouetteAlt(cl.az) - cl.depthBelowRidge);
         if (!p) continue;
         const col =
           cl.warmth > 0.45
@@ -1331,7 +1338,7 @@ export class ClubroomRenderer {
     const backY0 = 0.57;
     const backY1 = 0.77;
     const backZ = facingPositiveZ ? cz - hd : cz + hd;
-    const legCol = `rgba(54, 58, 66, ${(0.55 + palette.ambientLevel * 0.4).toFixed(3)})`;
+    const legCol = `rgba(28, 30, 36, ${(0.5 + palette.ambientLevel * 0.35).toFixed(3)})`;
 
     // 4 thin steel school chair legs
     const corners: Array<[number, number]> = [
@@ -1415,7 +1422,7 @@ export class ClubroomRenderer {
     this.drawEmptyChair(ctx, cam, palette, 3.38, z0 - 0.14, true);
 
     // Steel tubular legs of the two pushed-together clubroom tables
-    const legCol = `rgba(52, 56, 64, ${(0.62 + palette.ambientLevel * 0.35).toFixed(3)})`;
+    const legCol = `rgba(26, 28, 34, ${(0.58 + palette.ambientLevel * 0.32).toFixed(3)})`;
     const midX = (x0 + x1) / 2;
     const tableLegs: Array<[number, number]> = [
       [x0 + 0.07, z0 + 0.07],

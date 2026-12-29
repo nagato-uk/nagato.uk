@@ -12,6 +12,7 @@ import { ClubroomSoundscape } from './audio/soundscape';
 import { HudControls } from './ui/controls';
 
 const WEATHER_POLL_INTERVAL_MS = 15 * 60 * 1000;
+const ACTIVE_FRAME_INTERVAL_MS = 1000 / 30;
 
 function bootstrap(): void {
   const canvas = document.getElementById('room-canvas') as HTMLCanvasElement | null;
@@ -66,6 +67,7 @@ function bootstrap(): void {
     },
     onToggleMotionPause: () => {
       motionPaused = !motionPaused;
+      tickFrame(performance.now(), true);
       return motionPaused;
     },
     onBeforeOpenSurvey: () => {
@@ -77,6 +79,7 @@ function bootstrap(): void {
   reducedMotionQuery.addEventListener('change', (e) => {
     motionPaused = e.matches;
     hud.syncMotionButtonLabel(motionPaused);
+    tickFrame(performance.now(), true);
   });
 
   // Fetch live Nishinomiya weather immediately and every 15 minutes
@@ -122,9 +125,24 @@ function bootstrap(): void {
     }
   }
 
+  // Frame pacing: the room is an ambient scene, so cap motion at ~30 fps, and when
+  // motion is paused only repaint once per wall-clock second (for the clock hand).
+  let lastFrameMs = -Infinity;
+  let lastPaintedSecond = -1;
+
   function animationLoop(nowPerf: number): void {
     if (!document.hidden) {
-      tickFrame(nowPerf, false);
+      if (motionPaused) {
+        const second = Math.floor(Date.now() / 1000);
+        if (second !== lastPaintedSecond) {
+          lastPaintedSecond = second;
+          lastFrameMs = nowPerf;
+          tickFrame(nowPerf, false);
+        }
+      } else if (nowPerf - lastFrameMs >= ACTIVE_FRAME_INTERVAL_MS - 2) {
+        lastFrameMs = nowPerf;
+        tickFrame(nowPerf, false);
+      }
     }
     window.requestAnimationFrame(animationLoop);
   }
